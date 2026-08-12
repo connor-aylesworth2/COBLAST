@@ -238,6 +238,110 @@ def bh(ps: list[float]) -> list[float]:
     return out
 
 
+PERMUTATIONS = 20000
+RANK_TEST_SEED = 20220317
+
+
+def _midranks(values: list[float]) -> list[float]:
+    """Midranks of pooled values; tied values share their mean rank."""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        mean = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            ranks[order[k]] = mean
+        i = j + 1
+    return ranks
+
+
+def _rank_stat(ranks: list[float], sizes: list[int]) -> float:
+    """S = sum over groups of R_g^2 / n_g."""
+    total, at = 0.0, 0
+    for size in sizes:
+        s = 0.0
+        for _ in range(size):
+            s += ranks[at]
+            at += 1
+        total += s * s / size
+    return total
+
+
+def _lcg(seed: int):
+    """Fixed-seed LCG matching etol_pie.js, so a p-value cannot drift between runs."""
+    state = seed & 0xFFFFFFFF
+
+    def rand() -> float:
+        nonlocal state
+        state = (state * 1103515245 + 12345) & 0xFFFFFFFF
+        return state / 4294967296.0
+
+    return rand
+
+
+def rank_test_p(groups: list[list[float]]) -> float | None:
+    """Permutation rank test -- the Wilcoxon rank-sum p for two groups.
+
+    Ported from `rankTestP` in static/etol_pie.js, including its fixed seed, so
+    the application leg uses the same test the tool's own figures mark with.
+
+    S is a parabola in the first group's rank sum whose vertex sits at the null
+    mean, so P(S >= S_obs) IS the two-sided Wilcoxon p with no separate two-sided
+    handling. Exact by enumeration when the two-group label space is at most
+    100,000; otherwise 20,000 sampled permutations with the add-one correction
+    that keeps a sampled p strictly positive.
+
+    Chosen over Welch for the application leg because per-taxon reads per host
+    cell are skewed, zero-inflated and small-n -- and because they inherit the
+    1/host_cells inflation F11 documents, which a mean-based test follows and a
+    rank-based test does not.
+    """
+    sizes = [len(g) for g in groups]
+    if not sizes or any(n < 1 for n in sizes):
+        return None
+    pooled = [v for g in groups for v in g]
+    ranks = _midranks(pooled)
+    n = len(ranks)
+    obs = _rank_stat(ranks, sizes) - 1e-9
+
+    if len(sizes) == 2 and math.comb(sizes[0] + sizes[1], sizes[0]) <= 100_000:
+        total = n * (n + 1) / 2.0
+        hits = trials = 0
+        for combo in _combinations(n, sizes[0]):
+            s = sum(ranks[i] for i in combo)
+            if s * s / sizes[0] + (total - s) ** 2 / sizes[1] >= obs:
+                hits += 1
+            trials += 1
+        return hits / trials
+
+    rand = _lcg(RANK_TEST_SEED)
+    pool = list(ranks)
+    hits = 0
+    for _ in range(PERMUTATIONS):
+        for j in range(n - 1, 0, -1):  # Fisher-Yates
+            t = int(rand() * (j + 1))
+            pool[j], pool[t] = pool[t], pool[j]
+        if _rank_stat(pool, sizes) >= obs:
+            hits += 1
+    return (hits + 1) / (PERMUTATIONS + 1)
+
+
+def _combinations(n: int, k: int):
+    from itertools import combinations
+
+    return combinations(range(n), k)
+
+
+def rank_test_floor(sizes: list[int]) -> float:
+    """Smallest p the test can return, for the figure caption."""
+    if len(sizes) == 2 and math.comb(sizes[0] + sizes[1], sizes[0]) <= 100_000:
+        return 1.0 / math.comb(sizes[0] + sizes[1], sizes[0])
+    return 1.0 / (PERMUTATIONS + 1)
+
+
 def cohens_d(a: list[float], b: list[float]) -> float:
     """Standardised difference, pooled SD. F8's primary effect size.
 
@@ -782,8 +886,15 @@ def kohen_taxon_stats(matrix: dict, ages: dict[str, dict]) -> list[dict]:
         young = [per_cell(matrix, r, c) for c in young_cols]
         if not any(elderly) and not any(young):
             continue  # all-zero taxon: nothing to test
-        test = welch_t(elderly, young)
-        if test is None:
+        # Rank test is PRIMARY and carries the BH correction (outline 2.6.1
+        # pre-registers Wilcoxon + BH for the application leg; 2.7 makes the rank
+        # test the one that carries the marks). Welch runs on the same values in
+        # the same pass and is reported but never marked -- so there is no
+        # opportunity to pick the friendlier one after seeing it. C4, a
+        # validation target, still uses Welch: it must match the source's test.
+        rank_p = rank_test_p([elderly, young])
+        welch = welch_t(elderly, young)
+        if rank_p is None or welch is None:
             continue
         every = [per_cell(matrix, r, c) for c in sorted(age_by_col)]
         results.append({
@@ -793,9 +904,10 @@ def kohen_taxon_stats(matrix: dict, ages: dict[str, dict]) -> list[dict]:
             "group": row["group"],
             "d": cohens_d(elderly, young),
             "r": spearman_r([age_by_col[c] for c in sorted(age_by_col)], every),
-            "p": test["p"],
-            "mean_elderly": test["mean_a"],
-            "mean_young": test["mean_b"],
+            "p": rank_p,
+            "welch_p": welch["p"],
+            "mean_elderly": welch["mean_a"],
+            "mean_young": welch["mean_b"],
         })
     qs = bh([res["p"] for res in results])
     for res, q in zip(results, qs):
@@ -831,20 +943,26 @@ def figure_f8_and_t8(results: list[dict], panel_taxa: int, outdir: Path) -> None
 
     ax.axvline(0, color="#555", linewidth=0.8)
     ax.set_xlabel("Standardised difference, elderly - young (Cohen's d)")
-    ax.set_ylabel("-log10(p), Welch's t-test")
+    ax.set_ylabel("-log10(p), permutation rank test")
     ax.set_title("Per-taxon association with age, Kohen cohort")
     ax.legend(fontsize=8, loc="upper left")
     ax.grid(alpha=0.25)
     _finish(fig, f"F8  {len(results)} of {panel_taxa} panel taxa carried reads and were tested; "
-                "BH over the tested set. n = 29 independent individuals, one sample each", outdir / "F8_age_volcano.pdf")
+                "Benjamini-Hochberg over the tested set. Permutation rank test (Wilcoxon "
+                f"rank-sum), {PERMUTATIONS} sampled label assignments at a fixed seed, smallest "
+                f"attainable p = {rank_test_floor([13, 16]):.2g}. Welch's t is computed on the "
+                "same values in the same pass and reported in T8, but never carries the marks. "
+                "n = 29 independent individuals, one sample each", outdir / "F8_age_volcano.pdf")
 
     reported = [res for res in results if res["q"] < 0.05] or results[:10]
     _write_csv(
         outdir / "T8_fdr_taxa.csv",
-        ["taxon", "species", "domain", "cohens_d", "spearman_r", "p", "q",
+        ["taxon", "species", "domain", "cohens_d", "spearman_r",
+         "p_rank_primary", "q_bh", "p_welch_reported_not_marked",
          "mean_elderly", "mean_young", "survives"],
         [[res["taxon"], res["species"], res["domain"], round(res["d"], 4),
           round(res["r"], 4), f"{res['p']:.3g}", f"{res['q']:.3g}",
+          f"{res['welch_p']:.3g}",
           round(res["mean_elderly"], 4), round(res["mean_young"], 4),
           "yes" if res["q"] < 0.05 else "no"] for res in reported],
     )

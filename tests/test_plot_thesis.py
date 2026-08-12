@@ -13,7 +13,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from plot_thesis import bh, cohens_d, homolog_genus, student_p  # noqa: E402
+from plot_thesis import (  # noqa: E402
+    bh, cohens_d, homolog_genus, rank_test_p, student_p,
+)
 
 
 def test_homolog_genus_reads_the_second_to_last_rank():
@@ -42,6 +44,24 @@ def test_homolog_genus_reads_the_second_to_last_rank():
     # Never returns the accession, whatever the title looks like.
     assert not homolog_genus("").startswith("LRBV")
     assert homolog_genus("no-lineage-here") == ""
+
+
+def test_rank_test_is_the_exact_wilcoxon_when_enumerable():
+    """The enumerated branch must equal the exact two-sided Wilcoxon rank-sum p.
+
+    F8/T8 are marked by this test, not by Welch, so an error here would move
+    every q in the application leg.
+    """
+    # Complete separation, 4 vs 4: only the 1 of C(8,4)=70 splits that reproduce
+    # the observed grouping (and its mirror) reach the observed statistic.
+    p = rank_test_p([[5.0, 6.0, 7.0, 8.0], [1.0, 2.0, 3.0, 4.0]])
+    assert abs(p - 2 / 70) < 1e-9, p
+    # Identical groups cannot be separated at all: p must be 1.
+    assert rank_test_p([[1.0, 2.0, 3.0], [1.0, 2.0, 3.0]]) == 1.0
+    # Ties are handled by midranks rather than rejected.
+    assert 0.0 < rank_test_p([[1.0, 1.0, 2.0], [1.0, 3.0, 3.0]]) <= 1.0
+    # Degenerate input returns None rather than a fabricated p.
+    assert rank_test_p([[], [1.0, 2.0]]) is None
 
 
 def test_ported_statistics_match_closed_forms():
