@@ -10,7 +10,7 @@ set -Eeuo pipefail
 # The script intentionally requires --install-dir so it never guesses which
 # folder should be replaced.
 
-REMOTE_URL="https://github.com/connor-aylesworth2/COBLAST-.git"
+REMOTE_URL="X"
 BRANCH="main"
 INSTALL_DIR=""
 REGISTRY_PATH=""
@@ -32,7 +32,7 @@ Options:
   --backup-root PATH        Folder for reinstall logs/backups.
                             Defaults to ~/COBLAST_reinstall_logs
   --remote-url URL          Git remote to clone.
-                            Defaults to connor-aylesworth2/COBLAST-
+                            Defaults to X
   --branch NAME             Branch to clone. Defaults to main.
   --keep-old                Keep the archived old checkout after success.
   --install-requirements    Run python3 -m pip install -r requirements.txt
