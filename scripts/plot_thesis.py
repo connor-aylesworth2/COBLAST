@@ -47,7 +47,7 @@ Run from the repository root:
         --viral-batch fdda627a-55cc-4ce0-9fb5-8da8ba705319 \\
         --kohen-batch c3a41385-27bc-4612-b809-47c6a64b8f64 \\
         --covariates  f10_covariates.csv \\
-        --age-metadata /home/s2837739/COBLAST_2.0/age_metadata.csv \\
+        --age-metadata /home/sXXXXXXX/COBLAST_2.0/age_metadata.csv \\
         --outdir figures
 
     # one item at a time while drafting
