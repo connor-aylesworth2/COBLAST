@@ -15,7 +15,7 @@ Everything below is pulled from the repository at commit `e13e3b3` (branch `main
 | Workstation OS | Windows 11 Home, build 10.0.26200 (`Windows-11-10.0.26200-SP0`) | `docs/appendix_spikein.txt:9` |
 | Workstation Python | 3.12.10 (source minimum 3.11) | `docs/appendix_spikein.txt:8`; `README.md:183` |
 | Workstation threads used | 14 logical cores allocated to BLAST | `docs/appendix_spikein.txt:7` |
-| Linux server | build host for the large reference databases, `/home/s2837738/COBLAST_2.0/blast_dbs`, 8 threads for `makeblastdb` | `scripts/build_etol_v_validation_db.sh` (recoverable at `git show 0db7356^:scripts/build_etol_v_validation_db.sh`) |
+| Linux server | build host for the large reference databases, `/home/sXXXXXXX/COBLAST_2.0/blast_dbs`, 8 threads for `makeblastdb` | `scripts/build_etol_v_validation_db.sh` (recoverable at `git show 0db7356^:scripts/build_etol_v_validation_db.sh`) |
 | CI runner | GitHub Actions `ubuntu-24.04`, Python 3.12 | `.github/workflows/ci.yml` |
 
 ### BLAST+ deployment
