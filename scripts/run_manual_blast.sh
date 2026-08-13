@@ -38,7 +38,7 @@ set -euo pipefail
 # BLAST DB prefix = the path to the database files WITHOUT any extension. For the
 # multi-volume SRR21676099 DB (a .nal alias plus .00.* / .01.* volumes) the
 # prefix is the shared stem below.
-DB_PREFIX="/home/s2837738/COBLAST_2.0/SRA_data/SRR21676099/blastdb/SRR21676099"
+DB_PREFIX="/home/sXXXXXXX/COBLAST_2.0/SRA_data/SRR21676099/blastdb/SRR21676099"
 
 # BLAST program. blastn for a nucleotide query vs a nucleotide database.
 PROGRAM="blastn"
