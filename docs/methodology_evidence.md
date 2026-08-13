@@ -443,20 +443,6 @@ That is genuinely **troubleshooting feedback during development** — which is e
 
 ------------------------------------------------------------------------
 
-## 2.9 GenAI and coding-agent disclosure
-
-> **Gap — nothing in the repository.** There is no disclosure statement, no AI-contribution note, no `AI_USE.md`, and no tool attribution in commit trailers. The `.claude/` directory (agent configuration and memory) is git-ignored and ships with neither the repository nor the executable.
-
-Factual material available for the disclosure, from git metadata:
-
--   Two author identities appear in the history: `connor-aylesworth2   <s2837739@ed.ac.uk>` and `ConnorAylesworth <connor.aylesworth@maine.edu>`. Worth a one-line note that both are you, so a reader counting contributors is not misled.
--   Commit messages are descriptive of intent ("Reworking statistical analysis to account for more than 2 sample groups"; "Troubleshooting per-domain significance on stacked bars, PERMANOVA for whole community testing, adding parametric tests (Welch's t), & fixing how they're all reported"), which supports a claim of author-directed development.
--   Several source files carry `ponytail:` comments marking deliberate simplifications with their known ceiling and upgrade path — e.g. the global human-BLAST lock (`human_filter.py:49`), one re-probe contig (`contig_id.py:56`), 100k re-probe target cap (`contig_id.py:63`), depth- weighted pooling (`static/etol_pie.js:634`), and the missing betadisper companion (`static/etol_pie.js:286`). These are an auditable record of where simplifications were made knowingly rather than by oversight, which is useful material for a disclosure that wants to demonstrate author understanding of the code.
-
-The disclosure text itself must be authored and cross-referenced to your cover sheet; nothing in the codebase can be cited for it.
-
-------------------------------------------------------------------------
-
 ## Consolidated action list before writing
 
 **Fix in the repository:** 1. Restore `scripts/build_etol_v_validation_db.sh` from `git show 0db7356^:scripts/build_etol_v_validation_db.sh` — it is currently 0 bytes. 2. Re-run `python tests/test_spike_in_control.py` from a clean tree at your submission commit and regenerate `docs/appendix_spikein.txt` (also fixes the UTF-16 encoding). 3. Delete the stale "two groups only" comment at `static/etol_pie.js:700`. 4. Optionally add a Node step to CI so `tests/test_etol_pie_stats.js` is covered.
